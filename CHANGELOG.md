@@ -1,5 +1,19 @@
 ## Unreleased
 
+### Cards hidden from visitors on a public address (index.html 3.1.0)
+- Browsed from a public address, the dashboard now hides Indoor
+  Temperature, Solar Energy, Solar Energy Flow and Windy Radar. On the
+  station's own machine or local network (the same test as debug.html:
+  localhost, 127.x, 10.x, 172.16-31.x, 192.168.x, 169.254.x, IPv6 local,
+  .local/.lan/.home/.internal/.home.arpa names) every enabled card shows.
+- `[DivumWXCards] public_hidden_cards` changes the list (card names,
+  comma-separated); `public_hidden_cards = none` hides none. Published in
+  archive.json as `meta.public_hidden_cards`.
+- A browser on a public address shows every card once opted in with
+  localStorage `divumwxShowAll` = `1` (as `divumwxDebug` for debug.html).
+- Only the page hides them: their figures are still in loop.json and
+  archive.json.
+
 ### Sensor Batteries: WH52 soil sensors (cardEcowittBatteries 1.3.1, batteries.html 1.2.1, cardsBundleNew.js 1.34.1)
 - The gateway reports a WH52 (3-in-1 soil) as a soil channel, `wh51_ch<n>`.
   A channel with an EC reading (`soilEC<n>`) is now shown as WH52 #n,

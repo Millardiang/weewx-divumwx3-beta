@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# index.html version 3.0.0
+# index.html version 3.1.0
+#  3.1.0: cards hidden from visitors on a public address (public_hidden_cards).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -547,6 +548,11 @@ body.dark .card-expand-iframe { color-scheme: dark; }
 .card-not-enabled {
   display: none !important;
 }
+/* Cards the station shows only on its own network ([DivumWXCards]
+   public_hidden_cards; see CARD VISIBILITY below). */
+.card-public-hidden {
+  display: none !important;
+}
 /* Minimal mode (the navbar's "Minimal" switch): the cards whose picture is
    their content (forecast, sky, maps, webcams, the power flow, batteries)
    and the Moon phase (the Solar Dial gives the Sun and Moon) are hidden, open
@@ -1054,7 +1060,7 @@ function cardExpandClose(id) {
 window.addEventListener('load', () => {
   cardExpandSaved().forEach(id => {
     const card = document.querySelector(`.wrapper > .card[data-card-id="${id}"]`);
-    if (!card || card.classList.contains('card-not-enabled')) return;
+    if (!card || card.classList.contains('card-not-enabled') || card.classList.contains('card-public-hidden')) return;
     const link = card.querySelector('a[data-open="expand"]');
     if (link) cardExpandOpen(link, { restore: true });
   });
@@ -1193,7 +1199,7 @@ document.querySelectorAll('.card').forEach(card => {
 
 // ==== RESPONSIVE HELPERS ====
 function cardsPerRow() {
-  const cards = document.querySelectorAll('.card:not(.card-not-enabled)');
+  const cards = document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden)');
   if (!cards.length) return 0;
   const wrapperWidth = wrapper.clientWidth;
   const cardWidth = parseInt(getComputedStyle(cards[0]).width);
@@ -1204,7 +1210,7 @@ function cardsPerRow() {
 // ==== HIDE INCOMPLETE ROWS ====
 
 function hideIncompleteRow() {
-  document.querySelectorAll('.card:not(.card-not-enabled)').forEach(c => c.style.display = 'block');
+  document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden)').forEach(c => c.style.display = 'block');
 }
 
 // ==== FOOTER VISIBILITY ====
@@ -1286,6 +1292,37 @@ window.addEventListener('load', updateFooterVisibility);
 <script>
 // ==== CARD VISIBILITY (replaces the old dynamic-script-loader approach) ====
 (function(){
+  // Cards hidden from visitors on a public address: the station's own
+  // figures (indoor temperature, solar energy) and the Windy map. On the
+  // station's own machine or local network (the same test as debug.html),
+  // or in a browser opted in with localStorage divumwxShowAll = 1, every
+  // enabled card shows. archive.json's meta.public_hidden_cards
+  // ([DivumWXCards] public_hidden_cards) replaces this default list; an
+  // empty list hides none. Hiding is only for the page: the figures are
+  // still in loop.json and archive.json.
+  var PUBLIC_HIDDEN_DEFAULT = ['cardIndoorTemp', 'cardSolarEnergy', 'cardSolarEnergyFlow', 'cardWindyRadar'];
+  function storageGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function isLocalHost(h){
+    h = String(h || '').toLowerCase().replace(/^\[|\]$/g, '');
+    if (!h || h === 'localhost' || h === '::1' || h.endsWith('.localhost')) return true;
+    if (/\.(local|lan|home|internal|home\.arpa)$/.test(h) || h.indexOf('.') === -1 && h.indexOf(':') === -1) return true;
+    var m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h);
+    if (m){
+      var a = +m[1], b = +m[2];
+      return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+    }
+    return /^f[cd][0-9a-f]{2}:/.test(h) || /^fe80:/.test(h);
+  }
+  var showAll = isLocalHost(location.hostname) || location.protocol === 'file:' || storageGet('divumwxShowAll') === '1';
+  function applyPublicHidden(list){
+    if (showAll) return;
+    document.querySelectorAll('.card[data-card-id]').forEach(function(el){
+      el.classList.toggle('card-public-hidden', list.indexOf(el.dataset.cardId) !== -1);
+    });
+  }
+  applyPublicHidden(PUBLIC_HIDDEN_DEFAULT);
+  window.DivumWXPublicView = !showAll;
+
   fetch('./jsondata/archive.json' + '?_=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.ok ? r.text() : null; })
     .then(function(text){
@@ -1297,8 +1334,14 @@ window.addEventListener('load', updateFooterVisibility);
       try { return m ? { meta: { enabled_cards: JSON.parse(m[1]) } } : null; } catch (e) { return null; }
     })
     .then(function(data){
+      var hidden = data && data.meta && data.meta.public_hidden_cards;
+      if (Array.isArray(hidden)) applyPublicHidden(hidden);
       var enabled = data && data.meta && data.meta.enabled_cards;
-      if (!Array.isArray(enabled) || enabled.length === 0) return;
+      if (!Array.isArray(enabled) || enabled.length === 0){
+        if (typeof hideIncompleteRow === 'function') hideIncompleteRow();
+        if (typeof updateFooterVisibility === 'function') updateFooterVisibility();
+        return;
+      }
       document.querySelectorAll('.card[data-card-id]').forEach(function(el){
         if (enabled.indexOf(el.dataset.cardId) === -1) el.classList.add('card-not-enabled');
       });

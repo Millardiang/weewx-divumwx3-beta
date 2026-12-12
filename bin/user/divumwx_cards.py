@@ -372,6 +372,20 @@ class DivumwxCards(SearchList):
         except Exception:
             return 'wx_binding'
 
+    PUBLIC_HIDDEN_DEFAULT = ['cardIndoorTemp', 'cardSolarEnergy', 'cardSolarEnergyFlow', 'cardWindyRadar']
+
+    @classmethod
+    def _public_hidden_cards(cls, cards_section):
+        """[DivumWXCards] public_hidden_cards -> a list of card names. Not
+        set: the default (indoor temperature, solar energy, the power flow
+        and the Windy map); 'none' or an empty value: none."""
+        if 'public_hidden_cards' not in cards_section:
+            return list(cls.PUBLIC_HIDDEN_DEFAULT)
+        v = cards_section.get('public_hidden_cards')
+        items = [v] if isinstance(v, str) else list(v or [])
+        items = [part.strip() for item in items for part in str(item).split(',')]
+        return [i for i in items if re.match(r'^card[A-Za-z0-9]+$', i)]
+
     @staticmethod
     def _wind_sensor(cards_section):
         """[DivumWXCards] wind_sensor -> 'mechanical', 'piezo', 'both' or None."""
@@ -607,6 +621,10 @@ class DivumwxCards(SearchList):
             # A plain bool for templates: the second wind sensor's series
             # in charts.json only with wind_sensor = both.
             'divumwx_has_wind2': self._wind_sensor(cards_section) == 'both',
+            # Cards hidden from visitors on a public address (index.html
+            # shows them on the station's own network): [DivumWXCards]
+            # public_hidden_cards, a list of card names, or none.
+            'divumwx_public_hidden_cards': json.dumps(self._public_hidden_cards(cards_section)),
             'divumwx_country_code': json.dumps(country_code),
             'divumwx_loop_interval': loop_interval,
             'divumwx_battery_sensors': json.dumps(battery_sensors),
