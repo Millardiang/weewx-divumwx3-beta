@@ -1,5 +1,21 @@
 ## Unreleased
 
+### Incomplete rows of cards centred (index.html 3.1.1)
+- A row with fewer cards than the dashboard has columns (usually the last)
+  is centred as a group, at any width, with cards hidden, opened or in
+  minimal mode. The cards keep their places in the grid and are moved
+  across with CSS `translate`, so dragging, opening and the card order are
+  unchanged.
+
+### Card pictures (cardsBundleNew.js 1.34.3)
+- **Vapour Pressure Deficit (1.3.2):** the veins near the leaf tip are
+  shortened to stay inside the leaf; they reached past its edge.
+- **Evapotranspiration (1.4.1):** at night the moon is the Moon phase
+  card's (the textured moon, shaded for its phase and tilted as seen) in
+  place of the Meteocons moon. By day, the sun as before.
+- **Moon phase (1.1.1):** its moon disc is shared as
+  `window.DivumWXMoon.draw(parent, cx, cy, R, phasex, tiltDeg)`.
+
 ### Cards hidden from visitors on a public address (index.html 3.1.0)
 - Browsed from a public address, the dashboard now hides Indoor
   Temperature, Solar Energy, Solar Energy Flow and Windy Radar. On the

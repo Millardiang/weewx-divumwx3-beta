@@ -1,6 +1,7 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.2
+# cardsBundleNew.js version 1.34.3
+#  1.34.3: card picture fixes (VPD veins, Evapotranspiration moon).
 ##############################################################################################
 */
 
@@ -9023,7 +9024,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardMoonPhase.js version 1.1.0
+# cardMoonPhase.js version 1.1.1
+#  1.1.1: the moon disc shared as window.DivumWXMoon.draw (used by the Evapotranspiration card).
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -9210,6 +9212,39 @@ try {
   }
   ensureMoonTextureSprite();
 
+  // The moon disc as this card draws it (the textured moon, the unlit part
+  // shaded for its phase, tilted as seen), shared with other cards: the
+  // Evapotranspiration card's night sky. phasex is almanac.json's
+  // almanac.moon.ecliptic_angle, tiltDeg its almanac.moon.parallactic_angle.
+  function moonShadowX(phase, angle, radius, centerX){
+    var f = Math.cos(phase * Math.PI / 180);
+    var cosi = Math.cos(angle * Math.PI / 180);
+    var x = f * radius * cosi + centerX;
+    if ((phase <= 180 && cosi < 0) || (phase > 180 && cosi > 0)){
+      x = radius * cosi + centerX;
+    }
+    return x;
+  }
+  window.DivumWXMoon = {
+    draw: function(parent, cx, cy, R, phasex, tiltDeg){
+      ensureMoonTextureSprite();
+      var g = parent.append('g').attr('transform', 'rotate(' + (tiltDeg || 0) + ',' + cx + ',' + cy + ')');
+      var useSize = (1.8 * R) / 0.91;
+      g.append('use')
+        .attr('xlink:href', '#' + MOON_TEXTURE_SYMBOL_ID)
+        .attr('width', useSize).attr('height', useSize)
+        .attr('x', cx - useSize / 2).attr('y', cy - useSize / 2);
+      var d = 'M';
+      for (var i = 0; i <= 360; i += 2){
+        var x = moonShadowX(phasex || 0, i, R, cx);
+        var y = R * Math.sin(i * Math.PI / 180) + cy;
+        d += (i === 0 ? '' : 'L') + x.toFixed(2) + ',' + y.toFixed(2);
+      }
+      g.append('path').attr('d', d + 'Z').style('fill', 'rgba(41,46,53,0.80)').style('pointer-events', 'none');
+      return g;
+    }
+  };
+
   var mount = document.getElementById('moonPhaseCard16');
   if (!mount || !window.d3) return;
   mount.innerHTML = '';
@@ -9379,38 +9414,13 @@ try {
 
   var W = 180, H = 175, cx = 90, cy = 76, R = 56;
 
-  function getX(phase, angle, radius, centerX){
-    var f = Math.cos(phase * Math.PI / 180);
-    var cosi = Math.cos(angle * Math.PI / 180);
-    var x = f * radius * cosi + centerX;
-    if ((phase <= 180 && cosi < 0) || (phase > 180 && cosi > 0)){
-      x = radius * cosi + centerX;
-    }
-    return x;
-  }
-
   function renderCard(v){
     var svgSel = d3.select(leftPane);
     var svg = svgSel.select('svg');
     svg.remove();
     svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
 
-    var tiltGroup = svg.append('g').attr('transform', 'rotate(' + v.tiltDeg + ',' + cx + ',' + cy + ')');
-
-    var useSize = (1.8 * R) / 0.91;
-    tiltGroup.append('use')
-      .attr('xlink:href', '#' + MOON_TEXTURE_SYMBOL_ID)
-      .attr('width', useSize).attr('height', useSize)
-      .attr('x', cx - useSize / 2).attr('y', cy - useSize / 2);
-
-    var moonPathD = 'M';
-    for (var i = 0; i <= 360; i += 2){
-      var x = getX(v.phasex, i, R, cx);
-      var y = R * Math.sin(i * Math.PI / 180) + cy;
-      moonPathD += (i === 0 ? '' : 'L') + x.toFixed(2) + ',' + y.toFixed(2);
-    }
-    moonPathD += 'Z';
-    tiltGroup.append('path').attr('d', moonPathD).style('fill', 'rgba(41,46,53,0.80)').style('pointer-events', 'none');
+    window.DivumWXMoon.draw(svg, cx, cy, R, v.phasex, v.tiltDeg);
 
     svg.append('foreignObject')
       .attr('x', cx - 88).attr('y', cy + R + 10).attr('width', 176).attr('height', 30)
@@ -11625,7 +11635,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardVapourPressureDeficit.js version 1.3.1
+# cardVapourPressureDeficit.js version 1.3.2
+#  1.3.2: the veins near the leaf tip shortened to stay inside the leaf.
 #  1.3.1: the leaf, its vapour and the reading centred vertically in their pane.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
@@ -11646,9 +11657,27 @@ try {
     g.append('path').attr('d', upper + ' ' + lower).attr('fill', green);
     g.append('path').attr('d', upper + ' L-56,0Z').attr('fill', light);              // the lit upper half
     g.append('path').attr('d', 'M-56,0 Q0,-6 54,0').attr('stroke', '#f4f1e4').attr('stroke-opacity', 0.8).attr('stroke-width', 1.4).attr('fill', 'none');
+    // The leaf's edge (upper: y < 0, lower: y > 0) at x, from its two curves.
+    function edgeAt(x, upper){
+      var c = upper ? [-56, 0, -26, -40, 26, -42, 56, 0] : [56, 0, 26, 30, -26, 32, -56, 0], best = 0, bd = 1e9;
+      for (var k = 0; k <= 100; k++){
+        var t = k / 100, u = 1 - t;
+        var px = u*u*u*c[0] + 3*u*u*t*c[2] + 3*u*t*t*c[4] + t*t*t*c[6];
+        var py = u*u*u*c[1] + 3*u*u*t*c[3] + 3*u*t*t*c[5] + t*t*t*c[7];
+        if (Math.abs(px - x) < bd){ bd = Math.abs(px - x); best = py; }
+      }
+      return best;
+    }
+    // A vein from (x, y) curving by (cx, cy) to (dx, dy), shortened if it
+    // would reach past 80% of the way to the edge (the veins near the tip).
+    function vein(x, y, cx, cy, dx, dy, upper){
+      var f = 1;
+      while (f > 0.2 && Math.abs(y + dy * f) > 0.8 * Math.abs(edgeAt(x + dx * f, upper))) f -= 0.05;
+      return 'M' + x + ',' + y + ' q' + (cx * f).toFixed(1) + ',' + (cy * f).toFixed(1) + ' ' + (dx * f).toFixed(1) + ',' + (dy * f).toFixed(1);
+    }
     [-34, -12, 10, 30].forEach(function(x){
-      g.append('path').attr('d', 'M' + x + ',' + (-x * 0.02 - 3) + ' q10,-14 22,-22').attr('stroke', '#f4f1e4').attr('stroke-opacity', 0.55).attr('fill', 'none');
-      g.append('path').attr('d', 'M' + x + ',' + (-x * 0.02 - 2) + ' q10,12 20,18').attr('stroke', '#000').attr('stroke-opacity', 0.12).attr('fill', 'none');
+      g.append('path').attr('d', vein(x, -x * 0.02 - 3, 10, -14, 22, -22, true)).attr('stroke', '#f4f1e4').attr('stroke-opacity', 0.55).attr('fill', 'none');
+      g.append('path').attr('d', vein(x, -x * 0.02 - 2, 10, 12, 20, 18, false)).attr('stroke', '#000').attr('stroke-opacity', 0.12).attr('fill', 'none');
     });
     var edge = g.append('path').attr('d', upper).attr('fill', 'none').node(), L = edge.getTotalLength();
     var n = Math.max(1, Math.min(7, Math.round(kpa * 3))), h = 14 + Math.min(kpa, 2.4) * 16;
@@ -11921,7 +11950,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardEvapoTranspiration.js version 1.4.0
+# cardEvapoTranspiration.js version 1.4.1
+#  1.4.1: at night, the Moon phase card's moon in place of the Meteocons moon.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -12132,7 +12162,8 @@ try {
     var t = Math.max(0, Math.min(1, mm / 6));
     svg.append('rect').attr('x', 6).attr('y', 110).attr('width', 168).attr('height', 22).attr('rx', 4).attr('fill', '#8a6440');
     svg.append('rect').attr('x', 6).attr('y', 110).attr('width', 168).attr('height', 5).attr('rx', 2).attr('fill', '#a77d54');
-    svg.append('image').attr('href', sky).attr('x', 118).attr('y', 2).attr('width', 56).attr('height', 56);
+    if (typeof sky === 'function') sky(svg);      // the Moon phase card's moon
+    else svg.append('image').attr('href', sky).attr('x', 118).attr('y', 2).attr('width', 56).attr('height', 56);
     svg.append('path').attr('d', 'M58,110 C58,98 54,86 60,68').attr('stroke', '#3d8a47').attr('stroke-width', 3).attr('fill', 'none');
     [[60, 68, -30], [57, 88, -140], [57, 98, -40]].forEach(function(l){
       svg.append('path').attr('transform', 'translate(' + l[0] + ',' + l[1] + ') rotate(' + l[2] + ')')
@@ -12158,7 +12189,12 @@ try {
     svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
 
     // the picture follows the last 24 hours, in mm whatever the units
-    drawWaterCycle(svg, /^in/i.test(v.units) ? v.last24h * 25.4 : v.last24h, skyIcon(v.isDay, v.moonPhase));
+    // At night, the moon as the Moon phase card draws it (its phase and
+    // tilt), where the sun is by day; the Meteocons moon without it.
+    var sky = (!v.isDay && window.DivumWXMoon)
+      ? function(s){ window.DivumWXMoon.draw(s, 146, 30, 21, v.moonPhasex, v.moonTilt); }
+      : skyIcon(v.isDay, v.moonPhase);
+    drawWaterCycle(svg, /^in/i.test(v.units) ? v.last24h * 25.4 : v.last24h, sky);
 
     var leafX = W / 2, heroY = 152;
     svg.append('text').attr('x', leafX).attr('y', heroY).style('text-anchor', 'middle')
@@ -12217,7 +12253,9 @@ try {
           monthLabel: months[now.getUTCMonth()],
           year: now.getUTCFullYear(),
           isDay: isDay,
-          moonPhase: alm['almanac.moon.phase_name']
+          moonPhase: alm['almanac.moon.phase_name'],
+          moonPhasex: num(alm['almanac.moon.ecliptic_angle'], 0),
+          moonTilt: num(alm['almanac.moon.parallactic_angle'], 0)
         };
         renderCard(lastData);
         setStatus(true);

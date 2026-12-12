@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!--
 ##############################################################################################
-# index.html version 3.1.0
+# index.html version 3.1.1
 #  3.1.0: cards hidden from visitors on a public address (public_hidden_cards).
+#  3.1.1: a row of cards that doesn't fill the width is centred.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -1211,7 +1212,49 @@ function cardsPerRow() {
 
 function hideIncompleteRow() {
   document.querySelectorAll('.card:not(.card-not-enabled):not(.card-public-hidden)').forEach(c => c.style.display = 'block');
+  centreIncompleteRows();
 }
+
+// ==== CENTRE INCOMPLETE ROWS ====
+// A row with fewer cards than the grid has columns (usually the last one)
+// is centred as a group. The cards keep their grid places and are only
+// moved across with the CSS translate property, so dragging, expanding
+// and the card order are unchanged (transform stays free for .dragging).
+function centreIncompleteRows() {
+  const cards = [...wrapper.querySelectorAll(':scope > .card')]
+    .filter(c => c.offsetParent !== null && getComputedStyle(c).display !== 'none');
+  const want = new Map(cards.map(c => [c, '']));
+  const cols = getComputedStyle(wrapper).gridTemplateColumns.split(' ').filter(Boolean).length;
+  if (cols < 2 || !cards.length) { want.forEach((v, c) => { if (c.style.translate) c.style.translate = ''; }); return; }
+  const gap = parseFloat(getComputedStyle(wrapper).columnGap) || 0;
+  const rows = new Map();
+  cards.forEach(c => {
+    const top = Math.round(c.offsetTop);
+    if (!rows.has(top)) rows.set(top, []);
+    rows.get(top).push(c);
+  });
+  rows.forEach(row => {
+    if (row.length >= cols) return;
+    const step = row[0].offsetWidth + gap;
+    const shift = (cols - row.length) * step / 2;
+    row.forEach(c => want.set(c, shift.toFixed(1) + 'px 0'));
+  });
+  want.forEach((v, c) => { if (c.style.translate !== v) c.style.translate = v; });
+}
+// Again whenever the grid changes: cards shown or hidden, a card opened or
+// closed (its row), minimal mode, a new width.
+(function () {
+  let queued = false;
+  const again = () => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; centreIncompleteRows(); });
+  };
+  // (not style: centreIncompleteRows sets it)
+  new MutationObserver(again).observe(wrapper, { childList: true, attributes: true, attributeFilter: ['class'], subtree: true });
+  new MutationObserver(again).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  if (window.ResizeObserver) new ResizeObserver(again).observe(wrapper);
+})();
 
 // ==== FOOTER VISIBILITY ====
 function updateFooterVisibility() {
@@ -1354,6 +1397,6 @@ window.addEventListener('load', updateFooterVisibility);
 <script src="js/d3.7.9.0.min.js"></script>
 <script src="js/d3-geo-projection.4.0.0.min.js"></script>
 <script src="js/topojson.3.0.2.min.js"></script>
-<script src="cardsBundleNew.js?v=1.34.2"></script>
+<script src="cardsBundleNew.js?v=1.34.3"></script>
 </body>
 </html>
