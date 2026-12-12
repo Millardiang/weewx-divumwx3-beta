@@ -1,6 +1,6 @@
 /*
 ##############################################################################################
-# cardsBundleNew.js version 1.34.1
+# cardsBundleNew.js version 1.34.2
 ##############################################################################################
 */
 
@@ -11625,7 +11625,8 @@ try {
 try {
 /*
 ##############################################################################################
-# cardVapourPressureDeficit.js version 1.3.0
+# cardVapourPressureDeficit.js version 1.3.1
+#  1.3.1: the leaf, its vapour and the reading centred vertically in their pane.
 #  Copyright (C) 2026 Ian Millard, Sean Balfour
 #  GPLv3
 ##############################################################################################
@@ -11852,12 +11853,19 @@ try {
     svg.remove();
     svg = svgSel.append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('width', '100%').attr('height', '100%');
 
-    drawBreathingLeaf(svg, v.current);
+    // The leaf, its vapour trails and the reading, centred vertically in
+    // the pane as one group (the trails grow taller as the VPD rises).
+    var content = svg.append('g');
+    drawBreathingLeaf(content, v.current);
 
     var heroY = 157;
-    var currentEl = svg.append('text').attr('x', W / 2).attr('y', heroY).style('text-anchor', 'middle')
+    var currentEl = content.append('text').attr('x', W / 2).attr('y', heroY).style('text-anchor', 'middle')
       .style('font-family', '"IBM Plex Mono", ui-monospace, monospace').style('font-size', '13px').style('fill', 'var(--bw-accent)')
       .text(v.current.toFixed(2) + ' ' + units);
+    try {
+      var box = content.node().getBBox();     // 0 x 0 while the card is hidden
+      if (box.height > 0) content.attr('transform', 'translate(0,' + (H / 2 - (box.y + box.height / 2)).toFixed(1) + ')');
+    } catch (e) {}
 
     // ---- Right pane: 6 readouts as label/value chip rows ----
     dayMinText.textContent = v.dayMin.toFixed(2) + ' ' + units;
